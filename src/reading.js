@@ -30,7 +30,11 @@ const ALT_KEY = process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || "";
 // .env.example'da eşzamanlı değişiklik ister, o da unutulursa okuma sessizce
 // varsayılana düşer. Adın yanıltıcılığı, kaçırılmış bir ayarın sessizliğinden
 // daha ucuz.
-const MODEL = process.env.GEMINI_MODEL || "google/gemini-2.5-flash";
+// 18 Ara 2026: google/gemini-2.5-flash OpenRouter'dan KALDIRILDI (404 "no provider"),
+// doğrudan Gemini'de de yeni kullanıcıya kapalı. Sunucu her isteği önce ölü modele
+// gönderip zincirde düşüyordu. Varsayılan artık DOĞRUDAN Gemini 3 Flash: OpenRouter
+// bakiyesine bağlı değil; zincirin geri kalanı yedek olarak duruyor.
+const MODEL = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
 // Okuma parçası için ayrı model (boş = genel zincir). bkz. generatePassage.
 const READING_MODEL = process.env.READING_MODEL || "";
 // KISA YARDIMCI ÇAĞRILAR için ayrı model (ipucu, örnek cümle, çeviri, görsel

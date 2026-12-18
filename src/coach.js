@@ -40,7 +40,9 @@ export function parseJson(txt) {
 // 82/83, 6 kat ucuz) ama sohbet farklı bir iş: kullanıcının söylediğine
 // gerçek zamanlı, kişiye özel cevap veriyor ve zayıf modelde bunu yaptığı
 // hemen belli oluyor.
-const COACH_MODEL = process.env.COACH_MODEL || "google/gemini-2.5-pro";
+// 18 Ara 2026: google/gemini-2.5-pro OpenRouter'dan kaldırıldı → 3.1 pro. OpenRouter
+// bakiyesi yoksa 402 hızlı döner ve geminiText zinciri doğrudan Gemini'ye düşer.
+const COACH_MODEL = process.env.COACH_MODEL || "google/gemini-3.1-pro-preview";
 // Haftalık rapor için ayrı model — koçun yapışkan modeline düşmesin (bkz. weeklyReport).
 //
 // FLASH-LITE'TAN ÇIKARILDI. Ucuz olduğu için seçilmişti ve rapor ücretsiz
