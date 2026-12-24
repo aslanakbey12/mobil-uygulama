@@ -45,6 +45,16 @@ test("geçersiz gövdeler 400 ve DB'ye dokunmaz", async () => {
   assert.equal(cagrilar.length, 0);
 });
 
+test("kaynak etiketi ayrı sayaca, kurulum günü OLMADAN yazılır; kötü etiket 400", async () => {
+  cagrilar.length = 0;
+  assert.equal((await yolla({ k: gun(-1), g: 1, p: "android", s: "reels-fark-ne-01" }, "10.0.5.5")).statusCode, 204);
+  assert.equal(cagrilar.length, 2);
+  assert.deepEqual(cagrilar[1], ["anonim_kaynak_artir", { p_kaynak: "reels-fark-ne-01", p_gun_farki: 1, p_platform: "android" }]);
+  for (const s of ["", "Büyük Harf", "a".repeat(41), "x@y.com", 5, null])
+    assert.equal((await yolla({ k: gun(-1), g: 1, p: "android", s }, "10.0.5.6")).statusCode, 400, String(s));
+  assert.equal(cagrilar.length, 2);
+});
+
 test("gün farkı ±1 hoş görülür (saat dilimi payı), ±2 değil", () => {
   const simdi = Date.parse("2026-11-10T12:00:00Z");
   assert.ok(sayacDogrula({ k: "2026-11-07", g: 4, p: "ios" }, simdi));

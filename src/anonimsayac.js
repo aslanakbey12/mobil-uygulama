@@ -24,12 +24,18 @@ function gunMs(s) {
   return new Date(t).toISOString().slice(0, 10) === s ? t : null;
 }
 
-// Geçerliyse { k, g, p }, değilse null. `simdi` testte sabitlenir.
+// KAYNAK ETİKETİ (s, isteğe bağlı; 24 Ara 2026): kullanıcıyı getiren bağlantının adı
+// ("reels-fark-ne-01", "paylas_tur_sonu"). Kişiye değil BAĞLANTIYA ait, herkes için aynı.
+const KAYNAK = /^[a-z0-9_-]{1,40}$/;
+
+// Geçerliyse { k, g, p } (etiket varsa + s), değilse null. `simdi` testte sabitlenir.
 export function sayacDogrula(body, simdi = Date.now()) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const anahtarlar = Object.keys(body);
-  if (anahtarlar.length !== 3 || !["k", "g", "p"].every((a) => anahtarlar.includes(a))) return null;
-  const { k, g, p } = body;
+  const etiketli = anahtarlar.includes("s");
+  if (anahtarlar.length !== (etiketli ? 4 : 3) || !["k", "g", "p"].every((a) => anahtarlar.includes(a))) return null;
+  const { k, g, p, s } = body;
+  if (etiketli && (typeof s !== "string" || !KAYNAK.test(s))) return null;
   if (!PLATFORMLAR.has(p)) return null;
   if (!Number.isInteger(g) || g < 0 || g > EN_GEC_GUN_FARKI) return null;
   const kMs = gunMs(k);
@@ -40,5 +46,5 @@ export function sayacDogrula(body, simdi = Date.now()) {
   if (kMs > bugunUtc + GUN_MS) return null;
   const fark = Math.round((bugunUtc - kMs) / GUN_MS);
   if (Math.abs(g - fark) > 1) return null;
-  return { k, g, p };
+  return etiketli ? { k, g, p, s } : { k, g, p };
 }

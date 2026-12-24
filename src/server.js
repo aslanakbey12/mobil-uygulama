@@ -1322,7 +1322,7 @@ app.post("/push/register", async (req, reply) => {
 });
 
 // ── Anonim geri dönüş sayacı (db/28) ──────────────────────────────────────────
-// Kimliksiz, rızasız, KİMLİK TAŞIMAYAN sayaç: gövde yalnız {k,g,p} (bkz. anonimsayac.js).
+// Kimliksiz, rızasız, KİMLİK TAŞIMAYAN sayaç: gövde yalnız {k,g,p} + bağlantı etiketi s (bkz. anonimsayac.js).
 // logLevel "silent": Fastify'ın istek günlüğü remoteAddress (IP) yazıyor; bu uçta ne IP
 // ne gövde loga girmemeli. Hatada da hiçbir şey loglanmaz. Gövde sınırı 256 bayt.
 // IP başına günde 3. Operatör NAT'ında aynı IP'yi paylaşanlar
@@ -1338,6 +1338,8 @@ app.post("/sayac", { bodyLimit: 256, logLevel: "silent" }, async (req, reply) =>
       const { error } = await db.rpc("anonim_sayac_artir", { p_kurulum_gunu: v.k, p_gun_farki: v.g, p_platform: v.p });
       if (error) return reply.code(503).send({ error: "geçici hata" });
     } catch (_) { return reply.code(503).send({ error: "geçici hata" }); }
+    // Kaynak kırılımı AYRI tabloda (db/31), kurulum günü olmadan. Yazılamazsa ana sayaç bozulmaz.
+    if (v.s) { try { await db.rpc("anonim_kaynak_artir", { p_kaynak: v.s, p_gun_farki: v.g, p_platform: v.p }); } catch (_) {} }
   }
   return reply.code(204).send();
 });
