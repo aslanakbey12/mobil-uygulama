@@ -59,6 +59,7 @@ from (
     ('28_anonim_sayac.sql',     exists (select 1 from pg_proc where proname='anonim_sayac_artir')),
     ('29_dogrudan_ekleme.sql',  not exists (select 1 from pg_policies where schemaname='public'
                                             and policyname in ('own reports insert','own blocks insert'))),
+    ('30_ilerleme_yama.sql',    exists (select 1 from pg_proc where proname='progress_yama')),
     -- YAŞ KAPISI: 16+ taahhüdü gizlilik politikasında YAZILI. Sütun yoksa
     -- isAgeConfirmed fail-closed davranıp herkesi sosyal odalardan dışarıda
     -- bırakır — sessiz ama tam tersi yönde bir arıza.
