@@ -51,6 +51,14 @@ from (
     ('19_report_stats.sql',     exists (select 1 from information_schema.columns
                                         where table_schema='public' and table_name='coach_reports'
                                           and column_name='stats')),
+    ('24_elde_tutma.sql',       exists (select 1 from pg_class where relnamespace='public'::regnamespace
+                                        and relname like 'v_%elde_tutma')),
+    ('26_premium_tetik.sql',    exists (select 1 from pg_trigger where tgname='profiles_premium_koru'
+                                        and tgrelid='public.profiles'::regclass and tgenabled <> 'D')),
+    ('27_boyut_siniri.sql',     exists (select 1 from pg_constraint where conname='progress_data_boyut')),
+    ('28_anonim_sayac.sql',     exists (select 1 from pg_proc where proname='anonim_sayac_artir')),
+    ('29_dogrudan_ekleme.sql',  not exists (select 1 from pg_policies where schemaname='public'
+                                            and policyname in ('own reports insert','own blocks insert'))),
     -- YAŞ KAPISI: 16+ taahhüdü gizlilik politikasında YAZILI. Sütun yoksa
     -- isAgeConfirmed fail-closed davranıp herkesi sosyal odalardan dışarıda
     -- bırakır — sessiz ama tam tersi yönde bir arıza.

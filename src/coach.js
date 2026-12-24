@@ -794,7 +794,7 @@ Set "plan" ONLY at the PLAN stage, and only once the goal is genuinely clear. Ot
 //
 // HAFTA = BİTMİŞ HAFTA (raporHaftasi). İstemci de rakamları o pencere için
 // hesaplıyor; ikisi ayrışırsa rapor yine kendi rakamlarıyla çelişir.
-export async function getOrCreateReport(userId, { profile, stats, behaviour, premium = false }) {
+export async function getOrCreateReport(userId, { profile, stats, behaviour, premium = false, uretebilir = () => true }) {
   const wk = raporHaftasi();
   // GEÇMİŞ VE AKRAN her zaman taze getiriliyor — rapor önbellekten gelse bile.
   // Rapor metni hafta boyunca sabit kalmalı (yoksa kullanıcı her açtığında
@@ -854,6 +854,8 @@ export async function getOrCreateReport(userId, { profile, stats, behaviour, pre
   if (bosHafta && !prev) {
     return { report: null, pending: true, week: wk, cached: false, history, peer };
   }
+  // Kota yalnız GERÇEKTEN üretileceğinde sorulur: kayıtlı rapora bakmak hak yemez.
+  if (!uretebilir()) return { report: null, kota: true, week: wk, cached: false, history, peer };
 
   const report = await weeklyReport({ profile, stats, prev, behaviour });
   await saveReport(userId, wk, report, stats);

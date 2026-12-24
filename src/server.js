@@ -119,7 +119,9 @@ app.register(websocket);
 // tetiklemede yeniden deniyor; /profile/username-check ve /push/register sosyal değil.
 const SOSYAL_ACIK = process.env.SOSYAL_ACIK === "1";
 app.addHook("onRequest", async (req, reply) => {
-  if (!SOSYAL_ACIK && sosyalYolMu(req.url)) return reply.code(404).send({ error: "bulunamadı" });
+  // EŞLEŞEN ROTAYA bakılır, ham adrese değil (24 Ara 2026): yönlendirici adresi çözüyor,
+  // "/%66riends/add" ham metinde önekle eşleşmeyip kapıdan geçiyordu. Rota yoksa (404) ham adres.
+  if (!SOSYAL_ACIK && sosyalYolMu(req.routeOptions?.url || req.url)) return reply.code(404).send({ error: "bulunamadı" });
 });
 
 // Sesli klip yüklemesi için ikili (binary) gövde ayrıştırıcı
@@ -766,27 +768,37 @@ async function premiumKapisi(userId, reply, ne) {
   return true;
 }
 
+const raporUretiliyor = new Set();
+const KOC_GOVDE_SINIRI = 64 * 1024;
 app.post("/coach/weekly", async (req, reply) => {
   const userId = getUserId(req);
   if (!userId) return reply.code(401).send({ error: "kimlik doğrulanamadı" });
   if (!coach.coachConfigured()) return reply.code(503).send({ error: "Koç raporu yakında." });
   if (aiRateLimited(userId)) return reply.code(429).send({ error: "Çok hızlı gidiyorsun — birkaç saniye bekle." });
   const { profile, stats, behaviour } = req.body || {};
+  // Rakamlar olduğu gibi veritabanına yazılıyor, hepsi modele gidiyor: boyut sınırı.
+  if (JSON.stringify({ profile, stats, behaviour }).length > KOC_GOVDE_SINIRI) return reply.code(413).send({ error: "istek çok büyük" });
+  // Aynı anda tek üretim: paralel istekler önbelleği ıskalayıp her biri ayrı rapor ürettiriyordu.
+  if (raporUretiliyor.has(userId)) return reply.code(429).send({ error: "Raporun hazırlanıyor, birazdan tekrar bak." });
+  raporUretiliyor.add(userId);
   try {
     // Kademe SUNUCUDAN okunuyor, istemciden gelen bir bayraktan değil: rapor
     // sıklığı artık buna bağlı ve istemcinin söylediğine güvenmek onu bedava
     // haftalık rapora çevirirdi.
     const premium = await isPremium(userId);
-    const out = await coach.getOrCreateReport(userId, { profile, stats, behaviour, premium });
+    const out = await coach.getOrCreateReport(userId, { profile, stats, behaviour, premium, uretebilir: () => aiquota.underAiCap(userId) });
     // Kota SADECE gerçekten üretim yapıldıysa harcanır. Önbellekten dönen rapor
     // hiçbir YZ çağrısı yapmıyor; onu da saymak kullanıcıyı kendi raporuna
     // bakmaktan caydırırdı.
     // `out.report` yoksa hiç üretim yapılmadı (yeni kullanıcı, arkasında
     // tamamlanmış hafta yok) — kota harcamak yanlış olurdu.
     if (!out.cached && out.report) aiquota.bumpAi(userId);
+    if (out.kota) return reply.code(429).send({ error: "Bugünlük YZ hakkın doldu, yarın tekrar dene." });
     return out;
   } catch (e) {
     return yzHatasi(reply, e, app.log);
+  } finally {
+    raporUretiliyor.delete(userId);
   }
 });
 
@@ -1301,7 +1313,8 @@ app.post("/push/register", async (req, reply) => {
   const userId = getUserId(req);
   if (!userId) return reply.code(401).send({ error: "kimlik doğrulanamadı" });
   const token = String(req.body?.token || "").trim();
-  if (!token.startsWith("ExponentPushToken")) return reply.code(400).send({ error: "geçersiz token" });
+  if (!/^ExponentPushToken\[[\w-]{1,100}\]$/.test(token)) return reply.code(400).send({ error: "geçersiz token" });
+  if (perUserLimited("push-gun", userId, 20, 24 * 60 * 60 * 1000)) return reply.code(429).send({ error: "çok sık" });
   const db = supa();
   if (!db) return { ok: true };
   await db.from("push_tokens").upsert({ user_id: userId, token, updated_at: new Date().toISOString() }, { onConflict: "user_id,token" });
@@ -1601,8 +1614,12 @@ app.post("/account/delete", async (req, reply) => {
     // yazılmıştı ama bunu yapan kod yoktu): bildirim kayıtları kimliği taşıyarak
     // 2 yıl kalıyordu. Silmeden önce kimlik düşürülüyor (denetim 28 Eyl).
     try { await s.from("content_reports").update({ user_id: null }).eq("user_id", userId); } catch (_) {}
-    try { await s.auth.admin.deleteUser(userId); }
-    catch (e) {
+    // supabase-js API hatasını FIRLATMAZ, { error } döndürür: okunmayınca kullanıcıya
+    // "hesabın silindi" deniyor, hesap duruyordu (24 Ara 2026). Zaten yoksa silinmiş sayılır.
+    try {
+      const { error } = await s.auth.admin.deleteUser(userId);
+      if (error && error.status !== 404 && error.code !== "user_not_found") throw error;
+    } catch (e) {
       // Ham hata metni istemciye gitmesin (iç ayrıntı sızıntısı); gerçeği sunucu loguna yaz.
       app.log.error({ err: String(e?.message || e) }, "hesap-silme-hatasi");
       return reply.code(500).send({ error: "Hesap silinemedi, birazdan tekrar dene." });

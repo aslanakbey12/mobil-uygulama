@@ -56,8 +56,9 @@ services:
       - key: AI_DAILY_CAP
         value: "100"
       # Çeviri AYRI kotada: kart çevirileri minik ve önbellekli, asıl YZ hakkını yemesin.
+      # 600'den 150'ye (24 Ara 2026): çeviri de sistem tavanına sayılıyor, 600'de ~34 sahte hesap yetiyordu.
       - key: AI_TRANSLATE_DAILY_CAP
-        value: "600"
+        value: "150"
       # SİSTEM GENELİ günlük tavan. Kullanıcı başına tavanlar toplam harcamayı
       # sınırlamıyordu (1000 kullanıcı × 300 = frensiz 300 bin çağrı). Bu asıl frendir.
       # Sayaçlar ai_usage/ai_usage_global tablolarında KALICI (db/12_perf_quota.sql) —
